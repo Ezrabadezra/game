@@ -1,0 +1,426 @@
+[gd_scene format=3 uid="uid://bl41dd3gsgqs1"]
+
+[ext_resource type="PackedScene" uid="uid://iwlpamd20oko" path="res://addons/customizableCrosshair/crosshair/crosshair.tscn" id="1_a0tk4"]
+[ext_resource type="Texture2D" uid="uid://hhadhmq8y8vu" path="res://texture_03.png" id="1_noarx"]
+
+[sub_resource type="ProceduralSkyMaterial" id="ProceduralSkyMaterial_4xowi"]
+sky_horizon_color = Color(0.66224277, 0.6717428, 0.6867428, 1)
+ground_horizon_color = Color(0.66224277, 0.6717428, 0.6867428, 1)
+
+[sub_resource type="Sky" id="Sky_a202f"]
+sky_material = SubResource("ProceduralSkyMaterial_4xowi")
+
+[sub_resource type="Environment" id="Environment_noarx"]
+background_mode = 2
+sky = SubResource("Sky_a202f")
+tonemap_mode = 2
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_a0tk4"]
+albedo_texture = ExtResource("1_noarx")
+
+[sub_resource type="PlaneMesh" id="PlaneMesh_a202f"]
+size = Vector2(30, 30)
+
+[sub_resource type="ConcavePolygonShape3D" id="ConcavePolygonShape3D_noarx"]
+data = PackedVector3Array(15, 0, 15, -15, 0, 15, 15, 0, -15, -15, 0, 15, -15, 0, -15, 15, 0, -15)
+
+[sub_resource type="GDScript" id="GDScript_noarx"]
+script/source = "extends CharacterBody3D
+
+const SPEED = 5
+const JUMP_VELOCITY = 5.8
+
+var stand_neck_height: float = 1.6
+var _is_crouching : bool = false
+var speed : float
+var normal_height = 2.0
+
+@export var look_sensitivity: float = 0.005
+@export var run_speed = 5.5
+@export var walk_speed = 3.0
+@export var sneak_speed = 2.0
+@export var stand_height := 1.6
+@export var crouch_speed := 6.0   
+@export var health := 100
+@export var ANIMATIONPLAYER : AnimationPlayer
+@export_range(5, 10, 0.1) var CROUCH_SPEED : float = 3
+@export var CROUCH_SHAPECAST : Node3D
+
+@onready var neck := $neck
+@onready var camera := $neck/Camera3D
+
+func _ready():
+	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+func _input(event):
+	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+		neck.rotate_y(-event.relative.x * look_sensitivity)
+		camera.rotate_x(-event.relative.y * look_sensitivity)
+		camera.rotation.x = clamp(camera.rotation.x, deg_to_rad(-90), deg_to_rad(90))
+
+	if Input.is_action_just_pressed(\"escape\"):
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+
+	if event.is_action_pressed(\"crouch\"):
+		toggle_crouch()
+
+		
+	if event is InputEventMouseButton and event.pressed:
+		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+
+
+
+func _physics_process(delta: float) -> void:
+	
+	if Input.is_action_pressed(\"walk\") and is_on_floor():
+		speed = walk_speed
+	else:
+		speed = run_speed
+	
+
+	CROUCH_SHAPECAST.add_exception($\".\")
+
+	# Add the gravity.
+	if not is_on_floor():
+		velocity += get_gravity() * 1.5 * delta
+
+	# Handle jump.
+	if Input.is_action_just_pressed(\"ui_accept\") and is_on_floor():
+		velocity.y = JUMP_VELOCITY
+
+	# Movement input
+	var input_dir := Input.get_vector(\"left\", \"right\", \"forward\", \"back\")
+	var direction = (neck.transform.basis * Vector3(input_dir.x, 0, input_dir.y)).normalized()
+	if direction:
+		velocity.x = direction.x * speed
+		velocity.z = direction.z * speed
+	else:
+		velocity.x = move_toward(velocity.x, 0, SPEED)
+		velocity.z = move_toward(velocity.z, 0, SPEED)
+	var _target_height = stand_height
+	
+	move_and_slide()
+	
+
+func toggle_crouch():
+	if _is_crouching == true and CROUCH_SHAPECAST.is_colliding() == false:
+		ANIMATIONPLAYER.play(\"crouch\", -1, -CROUCH_SPEED, true)
+	elif _is_crouching == false:
+		ANIMATIONPLAYER.play(\"crouch\", -1, CROUCH_SPEED)
+
+func _on_animation_player_animation_finished(anim_name: StringName) -> void:
+	if anim_name == \"crouch\":
+		_is_crouching = !_is_crouching
+"
+
+[sub_resource type="CapsuleMesh" id="CapsuleMesh_a0tk4"]
+
+[sub_resource type="CapsuleShape3D" id="CapsuleShape3D_noarx"]
+radius = 0.000502247
+
+[sub_resource type="Animation" id="Animation_noarx"]
+tracks/0/type = "value"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath("neck:position")
+tracks/0/interp = 2
+tracks/0/loop_wrap = true
+tracks/0/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Vector3(0, 1.3234923, 0)]
+}
+tracks/1/type = "value"
+tracks/1/imported = false
+tracks/1/enabled = true
+tracks/1/path = NodePath("CollisionShape3D:shape:height")
+tracks/1/interp = 2
+tracks/1/loop_wrap = true
+tracks/1/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [2.0]
+}
+tracks/2/type = "value"
+tracks/2/imported = false
+tracks/2/enabled = true
+tracks/2/path = NodePath("CollisionShape3D:position")
+tracks/2/interp = 2
+tracks/2/loop_wrap = true
+tracks/2/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Vector3(0, 0.43823278, 0)]
+}
+tracks/3/type = "bezier"
+tracks/3/imported = false
+tracks/3/enabled = true
+tracks/3/path = NodePath("neck:position:x")
+tracks/3/interp = 1
+tracks/3/loop_wrap = true
+tracks/3/keys = {
+"handle_modes": PackedInt32Array(0),
+"points": PackedFloat32Array(0, -0.25, 0, 0.25, 0),
+"times": PackedFloat32Array(0)
+}
+tracks/4/type = "bezier"
+tracks/4/imported = false
+tracks/4/enabled = true
+tracks/4/path = NodePath("neck:position:y")
+tracks/4/interp = 1
+tracks/4/loop_wrap = true
+tracks/4/keys = {
+"handle_modes": PackedInt32Array(0),
+"points": PackedFloat32Array(1.3234923, -0.25, 0, 0.25, 0),
+"times": PackedFloat32Array(0)
+}
+tracks/5/type = "bezier"
+tracks/5/imported = false
+tracks/5/enabled = true
+tracks/5/path = NodePath("neck:position:z")
+tracks/5/interp = 1
+tracks/5/loop_wrap = true
+tracks/5/keys = {
+"handle_modes": PackedInt32Array(0),
+"points": PackedFloat32Array(0, -0.25, 0, 0.25, 0),
+"times": PackedFloat32Array(0)
+}
+
+[sub_resource type="Animation" id="Animation_a0tk4"]
+resource_name = "crouch"
+length = 0.76666665
+tracks/0/type = "value"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath("neck:position")
+tracks/0/interp = 2
+tracks/0/loop_wrap = true
+tracks/0/keys = {
+"times": PackedFloat32Array(0, 0.76666665),
+"transitions": PackedFloat32Array(1, 1),
+"update": 0,
+"values": [Vector3(0, 1.3234923, 0), Vector3(0, 0.6, 0)]
+}
+tracks/1/type = "value"
+tracks/1/imported = false
+tracks/1/enabled = true
+tracks/1/path = NodePath("CollisionShape3D:shape:height")
+tracks/1/interp = 2
+tracks/1/loop_wrap = true
+tracks/1/keys = {
+"times": PackedFloat32Array(0, 0.76666665),
+"transitions": PackedFloat32Array(1, 1),
+"update": 0,
+"values": [2.0, 1.5]
+}
+tracks/2/type = "value"
+tracks/2/imported = false
+tracks/2/enabled = true
+tracks/2/path = NodePath("CollisionShape3D:position")
+tracks/2/interp = 2
+tracks/2/loop_wrap = true
+tracks/2/keys = {
+"times": PackedFloat32Array(0, 0.76666665),
+"transitions": PackedFloat32Array(1, 1),
+"update": 0,
+"values": [Vector3(0, 0.43823278, 0), Vector3(0, 0.1, 0)]
+}
+
+[sub_resource type="Animation" id="Animation_r3fl7"]
+resource_name = "walking"
+length = 2.0
+tracks/0/type = "bezier"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath("neck:position:x")
+tracks/0/interp = 2
+tracks/0/loop_wrap = true
+tracks/0/keys = {
+"handle_modes": PackedInt32Array(2, 0, 3, 2, 2),
+"points": PackedFloat32Array(0, -0.25, 0, 0.25, 0, -325.33923, -0.23333332, 7.794861, 0, 0, -522.15967, -0.083333336, 0, 0, 0, -303.90332, -0.20000005, -3.8974304, 0, 0, 0, -0.083333336, 0, 0, 0),
+"times": PackedFloat32Array(0, 0.5, 0.93333334, 1.5, 2)
+}
+tracks/1/type = "bezier"
+tracks/1/imported = false
+tracks/1/enabled = true
+tracks/1/path = NodePath("neck:position:y")
+tracks/1/interp = 2
+tracks/1/loop_wrap = true
+tracks/1/keys = {
+"handle_modes": PackedInt32Array(2, 2, 2, 2, 2),
+"points": PackedFloat32Array(1.3234923, -0.25, 0, 0.25, 0, 343.07086, -0.23333332, 1058.8754, 0, 0, 1.3234923, -0.083333336, 0, 0, 0, 826.3528, -0.100000024, 132.51276, 0, 0, 1.3234923, -0.36666667, 193.64487, 0, 0),
+"times": PackedFloat32Array(0, 0.76666665, 1, 1.5333333, 2)
+}
+tracks/2/type = "bezier"
+tracks/2/imported = false
+tracks/2/enabled = true
+tracks/2/path = NodePath("neck:position:z")
+tracks/2/interp = 2
+tracks/2/loop_wrap = true
+tracks/2/keys = {
+"handle_modes": PackedInt32Array(2, 2, 2, 2, 2),
+"points": PackedFloat32Array(0, -0.25, 0, 0.25, 0, 0, -0.083333336, 0, 0, 0, 0, -0.083333336, 0, 0, 0, 0, -0.083333336, 0, 0, 0, 0, -0.083333336, 0, 0, 0),
+"times": PackedFloat32Array(0, 0.5, 1, 1.5, 2)
+}
+
+[sub_resource type="AnimationLibrary" id="AnimationLibrary_r3fl7"]
+_data = {
+&"RESET": SubResource("Animation_noarx"),
+&"crouch": SubResource("Animation_a0tk4"),
+&"walking": SubResource("Animation_r3fl7")
+}
+
+[sub_resource type="SphereShape3D" id="SphereShape3D_noarx"]
+
+[sub_resource type="GDScript" id="GDScript_r3fl7"]
+resource_name = "PlayerStateMachine"
+script/source = "class_name StateMachine
+
+extends Node
+
+@export var CURRENT_STATE : State
+var states : Dictionary = {}
+
+func _ready():
+	for child  in get_children():
+		if child is State:
+			states[child.name] = child
+		else:
+			push_warning(\"statemachinehasbadchildnodes\")
+			
+		CURRENT_STATE.enter()
+
+
+func  _process(delta):
+	CURRENT_STATE.update(delta)
+		
+func _physics_process(delta):
+	CURRENT_STATE.physics_update(delta)
+	
+func on_child_trasition(new_state_name: StringName) -> void
+	
+	
+	
+	
+"
+
+[sub_resource type="GDScript" id="GDScript_jka67"]
+resource_name = "idlestate"
+script/source = "class_name State
+
+extends Node
+
+
+signal transition(new_state_name : StringName)
+
+func enter() -> void:
+	pass
+	
+func exit() -> void:
+	pass
+	
+func update(delta: float) -> void:
+	pass
+	
+func _physics_process(delta: float) -> void:
+	pass
+"
+
+[sub_resource type="GDScript" id="GDScript_a0tk4"]
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_noarx"]
+albedo_texture = ExtResource("1_noarx")
+
+[sub_resource type="BoxMesh" id="BoxMesh_noarx"]
+size = Vector3(5, 1, 5)
+
+[sub_resource type="ConvexPolygonShape3D" id="ConvexPolygonShape3D_a0tk4"]
+points = PackedVector3Array(-2.5, -0.5, -2.5, -2.5, 0.5, -2.5, 2.5, -0.5, -2.5, -2.5, -0.5, 2.5, -2.5, 0.5, 2.5, 2.5, 0.5, -2.5, 2.5, -0.5, 2.5, 2.5, 0.5, 2.5)
+
+[node name="MAIN" type="Node3D" unique_id=1345764445]
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="." unique_id=1566525105]
+environment = SubResource("Environment_noarx")
+
+[node name="DirectionalLight3D" type="DirectionalLight3D" parent="." unique_id=1787939061]
+transform = Transform3D(-0.8660254, -0.43301278, 0.25, 0, 0.49999997, 0.86602545, -0.50000006, 0.75, -0.43301266, -48.93107, 29.017155, -56.940117)
+shadow_enabled = true
+directional_shadow_split_1 = 0.0
+
+[node name="floor" type="MeshInstance3D" parent="." unique_id=479846409]
+material_override = SubResource("StandardMaterial3D_a0tk4")
+mesh = SubResource("PlaneMesh_a202f")
+
+[node name="StaticBody3D" type="StaticBody3D" parent="floor" unique_id=551503729]
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="floor/StaticBody3D" unique_id=1565165417]
+shape = SubResource("ConcavePolygonShape3D_noarx")
+
+[node name="CharacterBody3D" type="CharacterBody3D" parent="." unique_id=862671663 node_paths=PackedStringArray("ANIMATIONPLAYER", "CROUCH_SHAPECAST")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.10060215, 0.748276, 0)
+script = SubResource("GDScript_noarx")
+ANIMATIONPLAYER = NodePath("AnimationPlayer")
+CROUCH_SHAPECAST = NodePath("ShapeCast3D")
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="CharacterBody3D" unique_id=1653047853]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.43823278, 0)
+mesh = SubResource("CapsuleMesh_a0tk4")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="CharacterBody3D" unique_id=1554799223]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.43823278, 0)
+shape = SubResource("CapsuleShape3D_noarx")
+
+[node name="neck" type="Node3D" parent="CharacterBody3D" unique_id=1330934343]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.3234923, 0)
+
+[node name="Camera3D" type="Camera3D" parent="CharacterBody3D/neck" unique_id=922723160]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.28605413, 0.19458151)
+fov = 95.0
+
+[node name="ReflectionProbe" type="ReflectionProbe" parent="CharacterBody3D/neck/Camera3D" unique_id=2088315233]
+intensity = 0.0
+blend_distance = 0.0
+size = Vector3(0, 0, 0)
+
+[node name="AnimationPlayer" type="AnimationPlayer" parent="CharacterBody3D" unique_id=1872312520]
+libraries/ = SubResource("AnimationLibrary_r3fl7")
+
+[node name="ShapeCast3D" type="ShapeCast3D" parent="CharacterBody3D" unique_id=1639802636]
+shape = SubResource("SphereShape3D_noarx")
+target_position = Vector3(0, 1.5, 0)
+debug_shape_custom_color = Color(0.46486366, 0.002400762, 0.76887655, 1)
+
+[node name="PlayerStateMachine" type="Node" parent="CharacterBody3D" unique_id=1554152070]
+script = SubResource("GDScript_r3fl7")
+
+[node name="idlestate" type="Node" parent="CharacterBody3D/PlayerStateMachine" unique_id=297411967]
+script = SubResource("GDScript_jka67")
+
+[node name="walkingstate" type="Node" parent="CharacterBody3D/PlayerStateMachine" unique_id=1872811027]
+script = SubResource("GDScript_a0tk4")
+
+[node name="CanvasLayer" type="CanvasLayer" parent="." unique_id=1131558725]
+
+[node name="Crosshair" parent="CanvasLayer" unique_id=57265415 instance=ExtResource("1_a0tk4")]
+mouse_filter = 2
+use_top_left = true
+crosshairThickness = 2.75
+crosshairSize = 12.0
+crosshairGap = 4.0
+crosshairColor = Color(1, 1, 1, 1)
+crosshairOutline = true
+crosshairOutlineThickness = 1.2
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="." unique_id=627188934]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.2855754, -7.962349)
+material_override = SubResource("StandardMaterial3D_noarx")
+mesh = SubResource("BoxMesh_noarx")
+
+[node name="StaticBody3D" type="StaticBody3D" parent="MeshInstance3D" unique_id=121589479]
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="MeshInstance3D/StaticBody3D" unique_id=954091362]
+shape = SubResource("ConvexPolygonShape3D_a0tk4")
+
+[connection signal="animation_finished" from="CharacterBody3D/AnimationPlayer" to="CharacterBody3D" method="_on_animation_player_animation_finished"]
